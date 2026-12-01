@@ -2,6 +2,8 @@
 
 **Less noise. More signal.**
 
+[Open the hosted demo](https://stillfeed-rss.onrender.com) · [GitHub Actions](https://github.com/anuj-jha-work/rss_Agregator/actions)
+
 Stillfeed is a full-stack RSS reader for people who want to choose their own reading list. It brings Indian and international publishers into one reader and makes the first step, finding a feed URL, easier.
 
 ![Stillfeed Today view with the reading list, library, and navigation](docs/stillfeed.jpg)
