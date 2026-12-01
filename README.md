@@ -2,7 +2,7 @@
 
 **Less noise. More signal.**
 
-[Open the hosted demo](https://stillfeed-rss.onrender.com) · [GitHub Actions](https://github.com/anuj-jha-work/rss_Agregator/actions)
+[Open Stillfeed](https://stillfeed-rss.onrender.com) · [GitHub Actions](https://github.com/anuj-jha-work/rss_Agregator/actions)
 
 Stillfeed is a full-stack RSS reader for people who want to choose their own reading list. It brings Indian and international publishers into one reader and makes the first step, finding a feed URL, easier.
 
@@ -13,6 +13,7 @@ Stillfeed is a full-stack RSS reader for people who want to choose their own rea
 1. Open **Today**, search for “Go”, and open an article. Save one, then find it under **Saved articles**.
 2. Open **Sources**. Filter India or World, or search by publisher, topic, or language. Try **Preview** on a supported source to load its latest headlines.
 3. Open **Appearance** to change the theme or article density. **Maker’s Note** explains the product motivation in the creator’s own words.
+4. Choose **Connect workspace** to create an account and follow a publisher. Use the API key to sign in again and see your saved subscriptions.
 
 The demo has six sample articles and 30 publisher entries. Direct previews fetch up to eight RSS headlines through Go. The live workspace adds PostgreSQL-backed accounts and subscriptions, background collection, and searchable article history. Bookmarks, read status, and appearance are kept in the browser.
 
@@ -114,9 +115,9 @@ curl "$APP_URL/v1/posts?q=postgres&limit=20&offset=0" \
 
 [render.yaml](render.yaml) describes a free Go web service in demo mode. Render builds with `go build -mod=vendor -o stillfeed .` and runs `./stillfeed`. Render supplies `PORT`. The service can cold-start after idle time. [Render free-instance behavior](https://render.com/docs/free)
 
-For a live workspace, provision PostgreSQL, run the migrations against it, set `DATABASE_URL` in the service environment, and remove `STILLFEED_DEMO`. Use `/v1/readyz` as the live service’s readiness endpoint. The scraper runs in the web process, so a sleeping instance pauses background collection.
+The public Stillfeed deployment uses [render.live.yaml](render.live.yaml) to connect the Go service to private Render PostgreSQL 18. The startup script applies Goose migrations before starting the server, and `/v1/readyz` checks database connectivity. The scraper runs in the web process, so a sleeping instance pauses background collection.
 
-[render.live.yaml](render.live.yaml) is a separate option for a fresh evaluation database. It wires the existing service to a private Render Postgres instance and applies Goose migrations at startup. Render’s free database expires 30 days after creation, so use it only for disposable interview or development data. [Render free Postgres limits](https://render.com/docs/free#free-postgres)
+The hosted database is on Render’s free evaluation plan and expires 30 days after creation. Use it for interview or development data. [Render free Postgres limits](https://render.com/docs/free#free-postgres)
 
 ## Verify and explore the code
 
