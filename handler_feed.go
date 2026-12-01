@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	database "github.com/anuj-jha-work/rss_Agregator/internal/database"
@@ -22,13 +23,23 @@ func (apiCfg *apiConfig) handlerCreateFeed(w http.ResponseWriter, r *http.Reques
 		respondWithError(w, 400, fmt.Sprintf("Error Parisng Json: %v", err))
 		return
 	}
+	params.Name = strings.TrimSpace(params.Name)
+	if params.Name == "" || len(params.Name) > 480 || len(params.URL) > 2048 {
+		respondWithError(w, http.StatusBadRequest, "Enter a feed name and URL within the allowed length.")
+		return
+	}
+	feedURL, err := parseFeedURL(params.URL)
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 
 	feed, err := apiCfg.DB.CreateFeed(r.Context(), database.CreateFeedParams{
 		ID:        uuid.New(),
 		CreatedAt: time.Now().UTC(),
 		UpdatedAt: time.Now().UTC(),
 		Name:      params.Name,
-		Url:       params.URL,
+		Url:       feedURL.String(),
 		UserID:    user.ID,
 	})
 	if err != nil {

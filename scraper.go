@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -63,7 +64,7 @@ func scrapeFeed(db *database.Queries, wg *sync.WaitGroup, feed database.Feed) {
 			continue
 		}
 
-		_, err = db.CreatePost(context.Background(),
+		err = db.CreatePost(context.Background(),
 			database.CreatePostParams{
 				ID:          uuid.New(),
 				CreatedAt:   time.Now().UTC(),
@@ -71,7 +72,7 @@ func scrapeFeed(db *database.Queries, wg *sync.WaitGroup, feed database.Feed) {
 				Title:       item.Title,
 				Description: description,
 				PublishedAt: publishedAt,
-				URL:         item.Link,
+				Url:         item.Link,
 				FeedID:      feed.ID,
 			})
 		if err != nil {
@@ -84,7 +85,11 @@ func scrapeFeed(db *database.Queries, wg *sync.WaitGroup, feed database.Feed) {
 }
 
 func parsePublicationDate(value string) (time.Time, error) {
-	for _, layout := range []string{time.RFC1123, time.RFC1123Z, time.RFC3339} {
+	value = strings.TrimSpace(value)
+	for _, layout := range []string{
+		time.RFC1123, time.RFC1123Z, time.RFC3339,
+		"Mon, 2 Jan 2006 15:04:05 MST", "Mon, 2 Jan 2006 15:04:05 -0700",
+	} {
 		parsed, err := time.Parse(layout, value)
 		if err == nil {
 			return parsed, nil

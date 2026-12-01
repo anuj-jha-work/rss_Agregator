@@ -1,381 +1,132 @@
-# RSS Aggregator
+# Stillfeed
 
-A small REST API written in Go that lets users:
+**Less noise. More signal.**
 
-- create an account
-- add RSS feeds
-- follow feeds
-- collect RSS posts in the background
-- view posts from followed feeds
+Stillfeed is a full-stack RSS reader for people who want to choose their own reading list. It brings Indian and international publishers into one reader and makes the first step, finding a feed URL, easier.
 
-This project is useful for learning Go HTTP APIs, PostgreSQL, authentication middleware, SQLC-style database code, goroutines, and background jobs.
+![Stillfeed Today view with the reading list, library, and navigation](docs/stillfeed.jpg)
 
-## How it works
+## Interview walkthrough
 
-```text
-Client
-  |
-  v
-Chi HTTP router
-  |
-  v
-Handlers -> Authentication middleware -> PostgreSQL
-  |
-  +--> Background scraper fetches RSS feeds every minute
-```
+1. Open **Today**, search for “Go”, and open an article. Save one, then find it under **Saved articles**.
+2. Open **Sources**. Filter India or World, or search by publisher, topic, or language. Try **Preview** on a supported source to load its latest headlines.
+3. Open **Appearance** to change the theme or article density. **Maker’s Note** explains the product motivation in the creator’s own words.
 
-The scraper:
+The demo has six sample articles and 30 publisher entries. Direct previews fetch up to eight RSS headlines through Go. The live workspace adds PostgreSQL-backed accounts and subscriptions, background collection, and searchable article history. Bookmarks, read status, and appearance are kept in the browser.
 
-1. Finds feeds that need to be fetched.
-2. Fetches several feeds concurrently.
-3. Parses the RSS XML.
-4. Saves posts in PostgreSQL.
+## Architecture
 
-## Requirements
+~~~mermaid
+flowchart LR
+    Browser["Browser reader"] --> Go["Go HTTP server"]
+    Go --> Assets["Embedded HTML, CSS, and JavaScript"]
+    Go --> Preview["Curated publisher previews"]
+    Preview --> Publishers["Publisher RSS feeds"]
+    Go --> API["Chi REST API"]
+    API --> DB[("PostgreSQL")]
+    Go --> Worker["Background scraper"]
+    Worker --> Publishers
+    Worker --> DB
+~~~
 
-- Go
-- PostgreSQL
-- An API client such as Thunder Client, Postman, or curl
+- One Go binary serves the UI and API from the same origin. It embeds the frontend assets, so local and hosted builds need no frontend build step.
+- Chi routes HTTP requests. sqlc generates typed Go code from PostgreSQL queries. Goose applies versioned schema migrations.
+- The scraper fetches up to ten feeds concurrently per cycle, oldest fetch first. PostgreSQL rejects duplicate article URLs.
+- Users see posts from feeds they follow. The posts endpoint supports literal title or description search and deterministic pagination.
+- Demo mode serves the reader and curated previews without a database. Live mode enables account and subscription endpoints and starts the scraper.
 
-## Setup
+## Run locally
 
-### 1. Create the database
+Requires the Go version in `go.mod`. Dependencies are vendored.
 
-Create a PostgreSQL database, for example:
+~~~sh
+git clone https://github.com/anuj-jha-work/rss_Agregator.git
+cd rss_Agregator
+~~~
 
-```sql
-CREATE DATABASE rssagg;
-```
+### Demo
 
-### 2. Configure environment variables
+PowerShell:
 
-Create a `.env` file in the project root:
-
-```env
-PORT=8080
-DB_URL=postgres://postgres:password@localhost:5432/rssagg?sslmode=disable
-```
-
-Replace the username, password, host, and database name with your local values.
-
-### 3. Apply database migrations
-
-Run the SQL migration files in this order:
-
-```text
-sql/schema/001_users.sql
-sql/schema/002_users_apikey.sql
-sql/schema/003_feeds.sql
-sql/schema/004_feed_follows.sql
-sql/schema/005_feeds_lastfetchedat.sql
-sql/schema/006_posts.sql
-```
-
-Run each file using your preferred PostgreSQL migration tool or SQL client.
-
-### 4. Start the server
-
-```powershell
+~~~powershell
+$env:STILLFEED_DEMO = '1'
 go run .
-```
+~~~
 
-Or build and run the executable:
+macOS or Linux:
 
-```powershell
-go build
-.\rss_Agregator.exe
-```
+~~~sh
+STILLFEED_DEMO=1 go run .
+~~~
 
-The API starts at:
+Open [localhost:8080](http://localhost:8080). Browse sample articles, preview publisher headlines, and try the browser-local library.
 
-```text
-http://localhost:8080
-```
+### Live workspace
 
-## Authentication
+1. Create an empty PostgreSQL database and install [Goose](https://github.com/pressly/goose#install). For hosted PostgreSQL, use the direct connection URL for migrations.
+2. Apply the schema from the repository root. In PowerShell 7, use the masked prompt below.
 
-Protected endpoints require the API key returned when a user is created.
+   ~~~powershell
+   $env:GOOSE_DRIVER = 'postgres'
+   $env:GOOSE_DBSTRING = Read-Host 'Direct PostgreSQL URL' -MaskInput
+   try {
+       goose -dir sql/schema up
+       if ($LASTEXITCODE -ne 0) { throw 'Migration failed' }
+   } finally {
+       Remove-Item Env:GOOSE_DBSTRING, Env:GOOSE_DRIVER
+   }
+   ~~~
 
-Use this exact header format:
+3. Copy `.env.example` to `.env` and configure `DATABASE_URL`. For a local database, use an address such as `postgresql://postgres:password@localhost:5432/stillfeed?sslmode=disable`. Keep credentials in `.env` or your host’s environment settings.
+4. Unset `STILLFEED_DEMO` if you enabled it earlier, then run `go run .`. Check `/v1/readyz` and choose **Connect workspace** in the browser.
 
-```http
-Authorization: Apikey YOUR_API_KEY
-```
+For Neon, use its direct URL for Goose. For the Go service, use the Neon host and credentials with `sslmode=verify-full&sslrootcert=system` in the runtime URL. The application also accepts the older `DB_URL` variable when `DATABASE_URL` is unset. See [Neon connection documentation](https://neon.com/docs/connect/connect-from-any-app).
 
-The prefix is `Apikey` with a capital `A` and lowercase remaining letters.
+When moving existing data, back up with `pg_dump --format=custom`, restore into an empty destination with `pg_restore --single-transaction --no-owner --no-privileges`, and compare row counts for users, feeds, follows, and posts before changing the connection URL. Keep the original database until the hosted copy is verified.
 
-## API testing order
+## API
 
-Use the following order when testing the API.
+Protected routes accept `Authorization: Apikey YOUR_API_KEY`. Get a key by creating an account through the app or with `POST /v1/users`. Keep it in a password manager.
 
-### 1. Health check
+| Method | Route | Purpose |
+| --- | --- | --- |
+| GET | `/healthz` | HTTP process health in either mode |
+| GET | `/publisher-preview/{id}` | Latest headlines from a curated source |
+| GET | `/v1/readyz` | PostgreSQL readiness in live mode |
+| POST, GET | `/v1/users` | Create a user or retrieve the authenticated account |
+| GET, POST | `/v1/feeds` | List public feeds or register a feed |
+| GET, POST | `/v1/feed_follows` | List or create the authenticated user’s subscriptions |
+| DELETE | `/v1/feed_follows/{id}` | Remove the authenticated user’s subscription |
+| GET | `/v1/posts` | Articles from followed feeds |
 
-```http
-GET http://localhost:8080/v1/healthz
-```
+Example posts query:
 
-Expected status:
+~~~sh
+curl "$APP_URL/v1/posts?q=postgres&limit=20&offset=0" \
+  -H "Authorization: Apikey $STILLFEED_API_KEY"
+~~~
 
-```text
-200 OK
-```
+`feed_id` accepts a followed feed’s UUID. `limit` defaults to 10 and accepts 1–100. `offset` defaults to 0. `q` matches a literal substring in titles and descriptions.
 
-### 2. Create a user
+## Deployment
 
-```http
-POST http://localhost:8080/v1/users
-Content-Type: application/json
-```
+[render.yaml](render.yaml) describes a free Go web service in demo mode. Render builds with `go build -mod=vendor -o stillfeed .` and runs `./stillfeed`. Render supplies `PORT`. The service can cold-start after idle time. [Render free-instance behavior](https://render.com/docs/free)
 
-Body:
+For a live workspace, provision PostgreSQL, run the migrations against it, set `DATABASE_URL` in the service environment, and remove `STILLFEED_DEMO`. Use `/v1/readyz` as the live service’s readiness endpoint. The scraper runs in the web process, so a sleeping instance pauses background collection.
 
-```json
-{
-  "name": "Anuj"
-}
-```
+## Verify and explore the code
 
-Save the `api_key` from the response:
+~~~sh
+go test -mod=vendor ./...
+go vet -mod=vendor ./...
+~~~
 
-```json
-{
-  "id": "user-uuid",
-  "name": "Anuj",
-  "created_at": "timestamp",
-  "updated_at": "timestamp",
-  "api_key": "your-api-key"
-}
-```
+| Path | Responsibility |
+| --- | --- |
+| [web/](web/) | Reader, Sources, guide, and Maker’s Note |
+| [main.go](main.go), [web.go](web.go) | App startup, API routing, embedded UI, and live previews |
+| [rss.go](rss.go), [scraper.go](scraper.go) | Feed fetching, parsing, and background ingestion |
+| [sql/schema/](sql/schema/), [sql/queries/](sql/queries/) | Database migrations and sqlc source queries |
+| [internal/database/](internal/database/) | Generated database access code |
 
-### 3. Get available feeds
-
-```http
-GET http://localhost:8080/v1/feeds
-```
-
-Copy the `id` of one feed. Example:
-
-```text
-5dd2ee7a-9ceb-4b0c-9ce2-b9eaa929a134
-```
-
-### 4. Follow a feed
-
-```http
-POST http://localhost:8080/v1/feed_follows
-Authorization: Apikey YOUR_API_KEY
-Content-Type: application/json
-```
-
-Body:
-
-```json
-{
-  "feed_id": "5dd2ee7a-9ceb-4b0c-9ce2-b9eaa929a134"
-}
-```
-
-Expected status:
-
-```text
-201 Created
-```
-
-### 5. List followed feeds
-
-```http
-GET http://localhost:8080/v1/feed_follows
-Authorization: Apikey YOUR_API_KEY
-```
-
-Do not send a request body with this `GET` request.
-
-Expected status:
-
-```text
-200 OK
-```
-
-### 6. Get posts from followed feeds
-
-```http
-GET http://localhost:8080/v1/posts
-Authorization: Apikey YOUR_API_KEY
-```
-
-Do not send a request body.
-
-The scraper runs every minute, so wait for logs showing that posts were collected before testing this endpoint.
-
-Expected response shape:
-
-```json
-[
-  {
-    "id": "post-uuid",
-    "title": "Example title",
-    "description": "Example description",
-    "published_at": "timestamp",
-    "url": "https://example.com/article",
-    "feed_id": "feed-uuid"
-  }
-]
-```
-
-### 7. Delete a feed follow
-
-Copy the follow record `id` from `GET /v1/feed_follows`, then send:
-
-```http
-DELETE http://localhost:8080/v1/feed_follows/FOLLOW_ID
-Authorization: Apikey YOUR_API_KEY
-```
-
-Expected status:
-
-```text
-200 OK
-```
-
-### 8. Test the error endpoint
-
-```http
-GET http://localhost:8080/v1/err
-```
-
-The current implementation intentionally returns:
-
-```text
-400 Bad Request
-```
-
-with:
-
-```json
-{
-  "error": "Something went wrong"
-}
-```
-
-## Available endpoints
-
-| Method | Endpoint | Auth | Purpose |
-|---|---|---:|---|
-| GET | `/v1/healthz` | No | Check whether the server is running |
-| GET | `/v1/err` | No | Test an error response |
-| POST | `/v1/users` | No | Create a user |
-| GET | `/v1/users` | Yes | Get the authenticated user |
-| GET | `/v1/feeds` | No | List feeds |
-| POST | `/v1/feeds` | Yes | Create a feed |
-| GET | `/v1/feed_follows` | Yes | List the user's followed feeds |
-| POST | `/v1/feed_follows` | Yes | Follow a feed |
-| DELETE | `/v1/feed_follows/{id}` | Yes | Unfollow a feed |
-| GET | `/v1/posts` | Yes | Get posts from followed feeds |
-
-## Create your own feed
-
-```http
-POST http://localhost:8080/v1/feeds
-Authorization: Apikey YOUR_API_KEY
-Content-Type: application/json
-```
-
-Body:
-
-```json
-{
-  "name": "BBC News",
-  "url": "https://feeds.bbci.co.uk/news/rss.xml"
-}
-```
-
-The URL must point to a reachable RSS XML feed.
-
-## Common problems
-
-### `400` or `403` from a protected endpoint
-
-Check the header:
-
-```http
-Authorization: Apikey YOUR_API_KEY
-```
-
-Make sure the key is valid and that there is exactly one space between `Apikey` and the key.
-
-### Duplicate post URL
-
-```text
-pq: duplicate key value violates unique constraint "posts_url_key"
-```
-
-This means the RSS item was already saved. The database intentionally requires post URLs to be unique.
-
-### RSS request timeout
-
-```text
-context deadline exceeded
-```
-
-The RSS server did not respond before the HTTP timeout. Try the feed again later or use another RSS URL.
-
-### No posts are returned
-
-- Confirm that the user follows a feed.
-- Confirm that the scraper fetched the feed.
-- Wait for the next scraper cycle.
-- Check the application logs.
-
-## Project structure
-
-```text
-.
-├── main.go                    # Application startup and routes
-├── handler_user.go            # User and post handlers
-├── handler_feed.go            # Feed handlers
-├── handler_feed_follows.go   # Follow and unfollow handlers
-├── middleware_auth.go         # API-key authentication
-├── rss.go                     # RSS HTTP/XML parsing
-├── scraper.go                 # Background feed scraper
-├── models.go                  # API response models
-├── internal/auth/             # Authorization header parsing
-├── internal/database/         # Database queries and models
-└── sql/
-    ├── queries/               # SQL queries
-    └── schema/                # Database migrations
-```
-
-## Interview revision notes
-
-### Why use a goroutine?
-
-The scraper starts in a goroutine so the HTTP server can start immediately:
-
-```go
-go startScraping(apiCfg.DB, 10, time.Minute)
-```
-
-### Why use a `WaitGroup`?
-
-Each feed is scraped concurrently. The `WaitGroup` keeps the scraper cycle from finishing until all feed goroutines finish.
-
-### Why use API-key authentication?
-
-The client sends an API key in the `Authorization` header. Middleware checks the key before calling protected handlers, keeping authentication logic separate from business logic.
-
-### Why is the post URL unique?
-
-RSS feeds are fetched repeatedly. A unique URL prevents the same article from being stored multiple times.
-
-### Why use PostgreSQL?
-
-Users, feeds, follows, and posts have relationships, so a relational database is a good fit. Foreign keys and cascading deletes help maintain data consistency.
-
-## Useful commands
-
-```powershell
-go build
-go run .
-go test ./...
-```
-
+Stillfeed reads RSS 2.0 feeds. Availability and preview content depend on each publisher. Article links take readers to the original publication.

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"log"
 	"net/http"
@@ -11,7 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/cors"
 	"github.com/joho/godotenv"
-	_ "github.com/lib/pq"
+	"github.com/lib/pq"
 )
 
 type apiConfig struct {
@@ -19,32 +20,57 @@ type apiConfig struct {
 }
 
 func main() {
-	//apne db ka pass dia gya hai env me kyunki vo sirf system me hi rahna chahiye isliye env me rakha gya hai
-	godotenv.Load(".env")
+	_ = godotenv.Load(".env")
 
 	portString := os.Getenv("PORT")
 	if portString == "" {
-		log.Fatal("PORT,is not Working Please Try Again")
+		portString = "8080"
+	}
+	demo := os.Getenv("STILLFEED_DEMO") == "1"
+	router := newWebRouter(demo)
+	if demo {
+		serve(portString, router)
+		return
 	}
 
-	dbURL := os.Getenv("DB_URL")
+	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
-		log.Fatal("DB_URl is not Working Please Try Again")
+		dbURL = os.Getenv("DB_URL")
 	}
-//ek connection pool banta hai jisse har new req ke liye alag connection na bna pade aur vo re use ho sake
-	conn, err := sql.Open("postgres", dbURL)
+	if dbURL == "" {
+		log.Fatal("Set DATABASE_URL or DB_URL to a PostgreSQL connection URL")
+	}
+
+	dbConfig, err := pq.NewConfig(dbURL)
 	if err != nil {
-		log.Fatal("DB_URl is not Working Please Try Again")
+		log.Fatal("Invalid PostgreSQL connection configuration")
 	}
-// isi pool ke connection ko use karke queries run karenge
+	if dbConfig.ConnectTimeout == 0 {
+		dbConfig.ConnectTimeout = 10 * time.Second
+	}
+	connector, err := pq.NewConnectorConfig(dbConfig)
+	if err != nil {
+		log.Fatal("Invalid PostgreSQL connection configuration")
+	}
+	conn := sql.OpenDB(connector)
+	defer conn.Close()
+	conn.SetMaxOpenConns(10)
+	conn.SetMaxIdleConns(2)
+	conn.SetConnMaxIdleTime(5 * time.Minute)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	err = conn.PingContext(ctx)
+	cancel()
+	if err != nil {
+		log.Fatal("PostgreSQL connection failed. Check the host, credentials, TLS settings, and network access")
+	}
+
 	apiCfg := apiConfig{
 		DB: database.New(conn),
 	}
 	go startScraping(apiCfg.DB, 10, time.Minute)
-	//jab koi brwoser ya thunderclients e req karta hua to server ko kes epata lega ki konsa fn chalana hai iske liye hum chi router ka use karenge
-	router := chi.NewRouter()
-	//browser a security rul hai lag alg ports  se req ayga to block kardega cors laga ke bolte hai agr alg alg ya kahi s ehia ey to aloow karna
-	router.Use(cors.Handler(cors.Options{
+	v1Router := chi.NewRouter()
+	v1Router.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   []string{"https://*", "http://*"},
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"*"},
@@ -52,8 +78,6 @@ func main() {
 		AllowCredentials: false,
 		MaxAge:           300, // Maximum value not ignored by any of major browsers
 	}))
-	//humne versioning ke liye v1Router banaya hai taki future me v2 ya v3 aayega to easily manage ho sake aur old users  ka work pahtega nhi
-	v1Router := chi.NewRouter()
 
 	v1Router.Post("/users", apiCfg.handlerCreateUser)
 	v1Router.Get("/users", apiCfg.middlewareAuth(apiCfg.handlerGetUser))
@@ -68,14 +92,20 @@ func main() {
 	v1Router.Delete("/feed_follows/{feedFollowID}", apiCfg.middlewareAuth(apiCfg.handlerDeleteFeedFollow))
 
 	v1Router.Get("/healthz", handlerReadiness)
+	v1Router.Get("/readyz", databaseReadiness(conn))
 	v1Router.Get("/err", handlerError)
 
 	router.Mount("/v1", v1Router)
+	serve(portString, router)
+}
+
+func serve(portString string, handler http.Handler) {
 	srv := &http.Server{
-		Handler: router,
-		Addr:    ":" + portString,
+		Handler:           handler,
+		Addr:              ":" + portString,
+		ReadHeaderTimeout: 5 * time.Second,
 	}
 
-	log.Printf("Serving on port: %s\n", portString)
+	log.Printf("Stillfeed is available at http://localhost:%s", portString)
 	log.Fatal(srv.ListenAndServe())
 }

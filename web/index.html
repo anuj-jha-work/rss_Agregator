@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Follow the sources you trust and make a little space for good reading.">
+  <title>Stillfeed — Your personal RSS reader</title>
+  <link rel="stylesheet" href="/assets/reader.css">
+  <script type="module" src="/assets/reader.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#today"><span class="brand-icon" aria-hidden="true"><i></i></span>stillfeed<span>.</span></a>
+      <nav class="nav" aria-label="Workspace">
+        <p class="section-label">Workspace</p>
+        <a href="#today" data-page="today"><span aria-hidden="true">◫</span> Today</a>
+        <a href="#saved" data-page="saved"><span aria-hidden="true">♡</span> Saved articles</a>
+        <a href="#sources" data-page="sources"><span aria-hidden="true">⊞</span> Sources</a>
+        <a href="#appearance" data-page="appearance"><span aria-hidden="true">◐</span> Appearance</a>
+        <a href="#maker" data-page="maker"><span aria-hidden="true">✎</span> Maker’s Note</a>
+      </nav>
+      <div class="sidebar-sources">
+        <div class="rail-heading"><p class="section-label">Your feeds</p><a href="#sources" aria-label="Manage sources">+</a></div>
+        <div id="sidebar-feeds"></div>
+      </div>
+      <div class="workspace">
+        <span class="avatar" id="workspace-avatar" aria-hidden="true">D</span>
+        <div><strong id="workspace-title">Demo workspace</strong><small id="workspace-caption">Sample articles</small></div>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <form id="search-form" role="search">
+          <span class="search-icon" aria-hidden="true"></span>
+          <input id="search" type="search" aria-label="Search articles" placeholder="Search articles…" maxlength="160">
+          <kbd aria-hidden="true">/</kbd>
+        </form>
+        <div class="top-actions">
+          <button class="button secondary account-button" type="button" data-action="account">Connect workspace</button>
+          <a class="button primary" href="#sources"><span aria-hidden="true">+</span> Add feed</a>
+        </div>
+      </header>
+
+      <main id="content" tabindex="-1">
+        <section id="today" data-view="today">
+          <div class="hero">
+            <div class="hero-content">
+              <span class="hero-label">Your personal RSS reader</span>
+              <h1>Less noise.<br>More signal.</h1>
+              <p>Follow the sources you trust and make a little space for good reading.</p>
+              <a class="button hero-button" href="#sources">Explore sources</a>
+            </div>
+          </div>
+          <div class="content-grid">
+            <section class="articles" aria-labelledby="articles-title">
+              <div class="page-heading"><h2 id="articles-title">Today’s reading</h2><button type="button" class="button secondary small" data-action="refresh">Refresh</button></div>
+              <div class="filters">
+                <div class="segments" aria-label="Filter articles">
+                  <button type="button" data-filter="all" aria-pressed="true">All articles</button>
+                  <button type="button" data-filter="unread" aria-pressed="false">Unread</button>
+                </div>
+                <label class="select-control">
+                  <span class="sr-only">Filter by source</span>
+                  <select id="feed-filter"><option value="">All sources</option></select>
+                </label>
+              </div>
+              <p id="reading-status" class="inline-status" role="status" hidden></p>
+              <div id="article-list" class="article-list"></div>
+              <button id="load-more" class="button secondary load-more" data-action="more" type="button" hidden>Load more articles</button>
+            </section>
+            <aside class="snapshot">
+              <div class="panel">
+                <h2>Your library</h2>
+                <dl class="metrics">
+                  <div><dt><span class="metric-icon" aria-hidden="true">⊞</span> Followed feeds</dt><dd id="feed-count">0</dd></div>
+                  <div><dt><span class="metric-icon" aria-hidden="true">♡</span> Saved articles</dt><dd id="saved-count">0</dd></div>
+                  <div><dt><span class="metric-icon" aria-hidden="true">✓</span> Marked as read</dt><dd id="read-count">0</dd></div>
+                </dl>
+              </div>
+              <div class="panel settings-card">
+                <span class="metric-icon" aria-hidden="true">◐</span>
+                <h2>Read your way</h2>
+                <p>Set the theme, spacing and summaries that work for you.</p>
+                <a href="#appearance">Customize appearance</a>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <section id="saved" data-view="saved" class="subpage" hidden>
+          <div class="page-intro"><h1>Saved articles</h1><p>Good reads worth coming back to.</p></div>
+          <div id="saved-list" class="article-list"></div>
+        </section>
+
+        <section id="sources" data-view="sources" class="subpage" hidden>
+          <div class="page-intro"><h1>Sources</h1><p>Find publications you trust and bring them into your reading list.</p></div>
+          <div class="source-shortcuts">
+            <a class="button secondary" href="#guide">How to find an RSS feed</a>
+            <a class="button secondary" href="#add-source">Add a feed by URL</a>
+          </div>
+          <section class="publisher-section" aria-labelledby="publisher-title">
+            <h2 id="publisher-title" class="list-heading">Publisher directory</h2>
+            <div class="directory-controls">
+              <div class="segments" aria-label="Publisher region">
+                <button type="button" data-region="all" aria-pressed="true">All</button>
+                <button type="button" data-region="India" aria-pressed="false">India</button>
+                <button type="button" data-region="World" aria-pressed="false">World</button>
+              </div>
+              <input id="publisher-search" type="search" aria-label="Search publishers" placeholder="Search publisher, topic or language…" maxlength="100">
+            </div>
+            <p id="publisher-count" class="directory-count" role="status"></p>
+            <div id="publisher-list" class="publisher-grid"></div>
+            <button class="button secondary publisher-more" id="publisher-more" type="button" data-action="more-publishers" hidden>Show more publishers</button>
+          </section>
+          <section class="panel source-entry" aria-labelledby="source-title">
+            <h2 id="source-title" tabindex="-1">Add a feed by URL</h2>
+            <p id="source-note">Connect your workspace to add a feed by URL.</p>
+            <form id="source-form" class="source-form" hidden>
+              <label>Feed name <input name="name" placeholder="My favorite publication" required maxlength="120"></label>
+              <label>RSS feed URL <input name="url" type="url" placeholder="https://example.com/feed.xml" required maxlength="2048"></label>
+              <button class="button primary" type="submit">Follow feed</button>
+            </form>
+            <button id="source-connect" class="button primary" type="button" data-action="account">Connect workspace</button>
+          </section>
+          <h2 class="list-heading">Workspace feeds</h2>
+          <div id="source-list" class="article-list"></div>
+        </section>
+
+        <section id="guide" data-view="guide" class="subpage" hidden>
+          <div class="page-intro"><h1>Find an RSS feed</h1><p>A feed is a link your reader checks for new posts from a website or a specific section.</p></div>
+          <div class="panel guide">
+            <ol>
+              <li><h2>Check the publisher’s website</h2><p>Look for “RSS” or “Feeds” in the footer or help page. If the publisher lists several feeds, choose the section you want.</p></li>
+              <li><h2>Search by website or publication</h2><p>Use the search below. If you can’t find a feed, open the site’s page source and search for <code>application/rss+xml</code>. The <code>href</code> on that line is the feed address. If it starts with <code>/</code>, put the site’s domain in front of it.</p></li>
+              <li><h2>Copy the feed address into Stillfeed</h2><p>Under Sources, choose Add a feed by URL. Give the feed a name, paste the address and select Follow feed. The first articles can take a minute to appear.</p></li>
+            </ol>
+            <form id="find-feed-form" class="source-form" action="https://www.google.com/search" method="get" target="_blank" rel="noopener noreferrer">
+              <label for="find-feed-input">Website or publisher <input id="find-feed-input" type="search" placeholder="example.com or a publication name" required maxlength="160"></label>
+              <input name="q" type="hidden">
+              <button class="button secondary" type="submit">Search the web</button>
+            </form>
+            <div class="guide-fallback"><h2>When there’s no public feed</h2><p>Try another section or the publisher’s newsletter. A homepage URL won’t turn into a feed on its own.</p></div>
+            <div class="source-shortcuts"><a class="button primary" href="#sources">Browse the directory</a><a class="button secondary" href="#add-source">Add a feed by URL</a></div>
+          </div>
+        </section>
+
+        <section id="maker" data-view="maker" class="subpage" hidden>
+          <article class="maker-note">
+            <p class="maker-kicker">Maker’s Note</p>
+            <h1>Small problems worth solving.</h1>
+            <div class="maker-copy">
+              <p>I pay attention to the small things people learn to put up with. An extra tab to open. A link that takes too long to find. A step you repeat so often you stop asking why it’s there.</p>
+              <p>How something feels to use matters to me. I like building small things that make an everyday task a little easier, and taking care with the details people touch every time they use it.</p>
+              <p>Stillfeed came from wanting one quiet place to read the sources I care about. Pick what you want to follow, read at your own pace, and get on with your day.</p>
+            </div>
+            <a class="button primary" href="#today">Back to reading</a>
+          </article>
+        </section>
+
+        <section id="appearance" data-view="appearance" class="subpage" hidden>
+          <div class="page-intro"><h1>Appearance</h1><p>Make this space feel like yours. Preferences are saved in this browser.</p></div>
+          <div class="panel preferences">
+            <fieldset>
+              <legend>Color theme</legend>
+              <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+              <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+              <label><input type="radio" name="theme" value="system"><span>System</span></label>
+            </fieldset>
+            <fieldset>
+              <legend>Article spacing</legend>
+              <label><input type="radio" name="spacing" value="roomy"><span>Comfortable</span></label>
+              <label><input type="radio" name="spacing" value="compact"><span>Compact</span></label>
+            </fieldset>
+            <div class="preference-row">
+              <label for="summaries">Show article summaries</label>
+              <input id="summaries" type="checkbox" role="switch">
+            </div>
+            <button type="button" class="button secondary" data-action="reset">Reset appearance</button>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog id="publisher-preview-dialog" aria-labelledby="publisher-preview-title">
+    <form method="dialog"><button class="close" aria-label="Close publisher preview">×</button></form>
+    <h2 id="publisher-preview-title">Publisher preview</h2>
+    <p id="publisher-preview-status" role="status"></p>
+    <ul id="publisher-preview-items"></ul>
+  </dialog>
+
+  <dialog id="account-dialog" aria-labelledby="account-title">
+    <button class="close" type="button" data-action="close" aria-label="Close account settings">×</button>
+    <h2 id="account-title">Connect your workspace</h2>
+    <div id="account-content">
+      <p>Create a workspace or use your existing Stillfeed API key.</p>
+      <form id="create-form" class="dialog-form">
+        <label>Your name <input name="name" autocomplete="name" required maxlength="80"></label>
+        <button class="button primary" type="submit">Create workspace</button>
+      </form>
+      <form id="connect-form" class="dialog-form">
+        <label>Existing API key <input name="key" type="password" autocomplete="off" required maxlength="128"></label>
+        <button class="button secondary" type="submit">Sign in</button>
+      </form>
+    </div>
+    <div id="connected-content" hidden>
+      <p>Save this key in a password manager to sign in again.</p>
+      <div class="key-field"><input id="account-key" aria-label="Your API key" type="password" readonly><button type="button" class="button secondary small" data-action="show-key">Show</button></div>
+      <button type="button" class="button secondary" data-action="disconnect">Switch to demo</button>
+    </div>
+    <p id="account-error" role="alert" class="inline-status" hidden></p>
+  </dialog>
+
+  <p id="toast" class="toast" role="status" hidden></p>
+  <noscript>This reader needs JavaScript to display and manage articles.</noscript>
+</body>
+</html>

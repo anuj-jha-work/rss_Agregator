@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: stillfeed-rss
+    runtime: go
+    plan: free
+    region: oregon
+    buildCommand: go build -mod=vendor -o stillfeed .
+    startCommand: ./stillfeed
+    healthCheckPath: /healthz
+    envVars:
+      - key: STILLFEED_DEMO
+        value: "1"
