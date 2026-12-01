@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: stillfeed-rss
+    runtime: go
+    plan: free
+    region: oregon
+    buildCommand: >-
+      go build -mod=vendor -o stillfeed . &&
+      GOBIN="$PWD/bin" go install -tags="no_clickhouse no_libsql no_mssql no_mysql no_sqlite3 no_vertica no_ydb"
+      github.com/pressly/goose/v3/cmd/goose@v3.28.0
+    startCommand: sh scripts/start-render.sh
+    healthCheckPath: /v1/readyz
+    envVars:
+      - key: STILLFEED_DEMO
+        value: "0"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: stillfeed-rss-postgres
+          property: connectionString
+
+databases:
+  - name: stillfeed-rss-postgres
+    plan: free
+    region: oregon
+    postgresMajorVersion: "18"
+    ipAllowList: []

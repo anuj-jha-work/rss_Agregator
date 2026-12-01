@@ -116,6 +116,8 @@ curl "$APP_URL/v1/posts?q=postgres&limit=20&offset=0" \
 
 For a live workspace, provision PostgreSQL, run the migrations against it, set `DATABASE_URL` in the service environment, and remove `STILLFEED_DEMO`. Use `/v1/readyz` as the live service’s readiness endpoint. The scraper runs in the web process, so a sleeping instance pauses background collection.
 
+[render.live.yaml](render.live.yaml) is a separate option for a fresh evaluation database. It wires the existing service to a private Render Postgres instance and applies Goose migrations at startup. Render’s free database expires 30 days after creation, so use it only for disposable interview or development data. [Render free Postgres limits](https://render.com/docs/free#free-postgres)
+
 ## Verify and explore the code
 
 ~~~sh
