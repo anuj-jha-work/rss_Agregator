@@ -1,2 +1,10 @@
+# Local environment files
 .env
-rss_Agregator.exe
+.env.*
+!.env.example
+
+# Go build outputs
+/rss_Agregator
+/rss_Agregator.exe
+/stillfeed
+/stillfeed.exe
