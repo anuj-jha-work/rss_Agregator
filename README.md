@@ -80,8 +80,21 @@ Open [localhost:8080](http://localhost:8080). Browse sample articles, preview pu
    }
    ~~~
 
-3. Copy `.env.example` to `.env` and configure `DATABASE_URL`. For a local database, use an address such as `postgresql://postgres:password@localhost:5432/stillfeed?sslmode=disable`. Keep credentials in `.env` or your host’s environment settings.
-4. Unset `STILLFEED_DEMO` if you enabled it earlier, then run `go run .`. Check `/v1/readyz` and choose **Connect workspace** in the browser.
+3. If you already have a `.env` file, edit it in place. Otherwise, create it from the template in the repository root:
+
+   **PowerShell**
+   ~~~powershell
+   Copy-Item .env.example .env
+   ~~~
+
+   **macOS or Linux**
+   ~~~sh
+   cp .env.example .env
+   ~~~
+
+   Set `DATABASE_URL` in `.env` to your PostgreSQL connection URL. Use the local connection example in `.env.example` if PostgreSQL runs on your machine. Git ignores `.env`, so keep your credentials there or in your host’s environment settings.
+4. If you previously enabled demo mode in `.env`, remove or comment out `STILLFEED_DEMO=1`. If you set it in your current shell, clear it with `Remove-Item Env:STILLFEED_DEMO` in PowerShell or `unset STILLFEED_DEMO` on macOS or Linux. Shell variables take precedence over `.env` values.
+5. Run `go run .` from the repository root. Open [the readiness endpoint](http://localhost:8080/v1/readyz) to check the database connection, then choose **Connect workspace** in the reader.
 
 For Neon, use its direct URL for Goose. For the Go service, use the Neon host and credentials with `sslmode=verify-full&sslrootcert=system` in the runtime URL. The application also accepts the older `DB_URL` variable when `DATABASE_URL` is unset. See [Neon connection documentation](https://neon.com/docs/connect/connect-from-any-app).
 
